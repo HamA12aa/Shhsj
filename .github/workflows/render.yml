@@ -1,39 +1,33 @@
-name: Hardcode Anime Subtitles
+name: Remote Hardcode Studio
 on:
-  workflow_dispatch:
-    inputs:
-      video_url:
-        description: 'لینکی ڕاستەوخۆی ڤیدیۆکە (Direct Link)'
-        required: true
-      sub_url:
-        description: 'لینکی ڕاستەوخۆی سبتایتڵەکە (ASS/SRT)'
-        required: true
+  repository_dispatch:
+    types: [start-render]
 
 jobs:
-  render:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Code
+      - name: Checkout code
         uses: actions/checkout@v3
 
-      - name: Install FFmpeg with Libass
+      - name: Install FFmpeg
         run: |
           sudo apt update
           sudo apt install -y ffmpeg libass-dev
 
       - name: Download Files
         run: |
-          curl -L "${{ github.event.inputs.video_url }}" -o input_video.mp4
-          curl -L "${{ github.event.inputs.sub_url }}" -o input_sub.ass
+          # دابەزاندنی فایلەکان لە ڕێگەی ئەو لینکانەی لە سایتەکەوە دێن
+          curl -L "${{ github.event.client_payload.video_url }}" -o video.mp4
+          curl -L "${{ github.event.client_payload.sub_url }}" -o sub.ass
 
-      - name: Hardcode Subtitles
+      - name: Hardcode Render
         run: |
-          # لێرەدا فەرمانی چەسپاندن و ستایلەکان جێبەجێ دەبێت
-          # بە بەرزترین خێرایی و کوالێتی نایاب
-          ffmpeg -i input_video.mp4 -vf "subtitles=input_sub.ass" -c:v libx264 -preset ultrafast -crf 20 -c:a copy output_anime.mp4
+          # ڕێندەرکردن بە بەرزترین خێرایی (Ultrafast)
+          ffmpeg -i video.mp4 -vf "subtitles=sub.ass" -c:v libx264 -preset ultrafast -crf 22 -c:a copy output.mp4
 
-      - name: Upload Finished Video
+      - name: Upload Result
         uses: actions/upload-artifact@v3
         with:
-          name: Anime-Finished
-          path: output_anime.mp4
+          name: Anime-Video
+          path: output.mp4
