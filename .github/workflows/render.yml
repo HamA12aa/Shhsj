@@ -1,0 +1,39 @@
+name: Hardcode Anime Subtitles
+on:
+  workflow_dispatch:
+    inputs:
+      video_url:
+        description: 'لینکی ڕاستەوخۆی ڤیدیۆکە (Direct Link)'
+        required: true
+      sub_url:
+        description: 'لینکی ڕاستەوخۆی سبتایتڵەکە (ASS/SRT)'
+        required: true
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v3
+
+      - name: Install FFmpeg with Libass
+        run: |
+          sudo apt update
+          sudo apt install -y ffmpeg libass-dev
+
+      - name: Download Files
+        run: |
+          curl -L "${{ github.event.inputs.video_url }}" -o input_video.mp4
+          curl -L "${{ github.event.inputs.sub_url }}" -o input_sub.ass
+
+      - name: Hardcode Subtitles
+        run: |
+          # لێرەدا فەرمانی چەسپاندن و ستایلەکان جێبەجێ دەبێت
+          # بە بەرزترین خێرایی و کوالێتی نایاب
+          ffmpeg -i input_video.mp4 -vf "subtitles=input_sub.ass" -c:v libx264 -preset ultrafast -crf 20 -c:a copy output_anime.mp4
+
+      - name: Upload Finished Video
+        uses: actions/upload-artifact@v3
+        with:
+          name: Anime-Finished
+          path: output_anime.mp4
