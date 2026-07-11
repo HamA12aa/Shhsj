@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ku" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Anime Fast Merger (MP4)</title>
+    <script src="https://unpkg.com/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #0f172a; color: white; text-align: center; padding: 20px; }
+        .box { background: #1e293b; padding: 30px; border-radius: 20px; max-width: 450px; margin: auto; box-shadow: 0 10px 25px rgba(0,0,0,0.3); border: 1px solid #334155; }
+        h2 { color: #38bdf8; margin-bottom: 20px; }
+        label { display: block; margin: 15px 0 5px; text-align: right; font-size: 14px; color: #94a3b8; }
+        input { width: 100%; padding: 12px; background: #0f172a; color: white; border: 1px solid #334155; border-radius: 10px; box-sizing: border-box; }
+        button { background: #38bdf8; color: #0f172a; border: none; padding: 15px; width: 100%; border-radius: 10px; cursor: pointer; font-size: 16px; font-weight: bold; margin-top: 25px; transition: 0.3s; }
+        button:hover { background: #0ea5e9; }
+        button:disabled { background: #475569; cursor: not-allowed; }
+        #status { margin-top: 20px; font-size: 14px; color: #7dd3fc; }
+        .download-btn { display: block; margin-top: 20px; background: #22c55e; color: white; text-decoration: none; padding: 15px; border-radius: 10px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="box">
+    <h2>لێکدەری خێرای ئەنیمێ</h2>
+    <p style="font-size: 12px; color: #94a3b8;">گونجاو بۆ فایلی ١ گێگابایت + کەمتر لە خولەکێک</p>
+    
+    <label>ڤیدیۆی ئەنیمێ (MP4):</label>
+    <input type="file" id="video-upload" accept="video/mp4">
+    
+    <label>سبتایتڵی کوردی (ASS یان SRT):</label>
+    <input type="file" id="sub-upload" accept=".ass,.srt">
+    
+    <button id="startBtn" onclick="processVideo()">دەستپێکردنی لێکدان</button>
+    
+    <div id="status">ئامادەیە بۆ کارکردن</div>
+    <div id="result"></div>
+</div>
+
+<script>
+    const { createFFmpeg, fetchFile } = FFmpeg;
+    // دروستکردنی FFmpeg بە لۆگی کارکردن
+    const ffmpeg = createFFmpeg({ log: true });
+
+    async function processVideo() {
+        const videoFile = document.getElementById('video-upload').files[0];
+        const subFile = document.getElementById('sub-upload').files[0];
+        const status = document.getElementById('status');
+        const resultDiv = document.getElementById('result');
+        const startBtn = document.getElementById('startBtn');
+
+        if (!videoFile || !subFile) {
+            alert("تکایە ڤیدیۆ و سبتایتڵەکە هەڵبژێرە");
+            return;
+        }
+
+        try {
+            startBtn.disabled = true;
+            status.innerText = "خەریکی بارکردنی FFmpeg... (تەنها جارێکە)";
+            
+            if (!ffmpeg.isLoaded()) {
+                await ffmpeg.load();
+            }
+
+            status.innerText = "خەریکی خوێندنەوەی فایلەکانە...";
+            const videoName = 'input_video.mp4';
+            const subExt = subFile.name.split('.').pop();
+            const subName = `input_sub.${subExt}`;
+
+            // نووسینی فایلەکان لە میمۆری
+            ffmpeg.FS('writeFile', videoName, await fetchFile(videoFile));
+            ffmpeg.FS('writeFile', subName, await fetchFile(subFile));
+
+            status.innerText = "خەریکی تێکەڵکردنە (زۆر خێرا)...";
+
+            // فەرمانی لێکدان (Muxing) بۆ ناو MP4
+            // -c copy: وێنە و دەنگ وەک خۆی کۆپی دەکات (بەبێ کەمبوونی کوالێتی)
+            // -c:s mov_text: سبتایتڵەکە دەگۆڕێت بۆ جۆرێک کە MP4 پشتگیری دەکات
+            await ffmpeg.run(
+                '-i', videoName,
+                '-i', subName,
+                '-c', 'copy',
+                '-c:s', 'mov_text',
+                'final_output.mp4'
+            );
+
+            status.innerText = "تەواو بوو! دەتوانیت دایبگریت.";
+
+            const data = ffmpeg.FS('readFile', 'final_output.mp4');
+            const url = URL.createObjectURL(new Blob([data.buffer], { type: 'video/mp4' }));
+            
+            resultDiv.innerHTML = `<a href="${url}" download="Kurdish_Anime.mp4" class="download-btn">📥 داگرتنی ڤیدیۆی MP4</a>`;
+            
+            // پاککردنەوەی میمۆری بۆ ئەوەی بڕاوسەرەکە دانەخرێت
+            ffmpeg.FS('unlink', videoName);
+            ffmpeg.FS('unlink', subName);
+
+        } catch (error) {
+            console.error(error);
+            status.innerText = "هەڵەیەک ڕوویدا. ڕەنگە فایلی ١ گێگابایت بۆ مۆبایلەکەت زۆر بێت.";
+            startBtn.disabled = false;
+        }
+    }
+</script>
+
+</body>
+</html>
